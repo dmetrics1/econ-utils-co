@@ -1,15 +1,21 @@
 name: publish
 
-# Publica a PyPI cuando creas un Release en GitHub.
-# Usa "Trusted Publishing" (OIDC) — sin tokens ni secretos.
-# Requiere configurar el publicador de confianza una vez en:
-# https://pypi.org/manage/account/publishing/
-#   Proyecto: econ-utils-co · Owner: dmetrics1 · Repo: econ-utils-co
-#   Workflow: publish.yml · Environment: pypi
+# Publica a PyPI usando "Trusted Publishing" (OIDC) — sin tokens ni secretos.
+#
+# POR AHORA el disparo es MANUAL (workflow_dispatch), para que crear un Release
+# no falle mientras PyPI aún no está configurado.
+#
+# CUANDO configures el publicador de confianza en PyPI
+# (https://pypi.org/manage/account/publishing/ → Proyecto: econ-utils-co ·
+#  Owner: dmetrics1 · Repo: econ-utils-co · Workflow: publish.yml · Env: pypi)
+# cambia el bloque `on:` de abajo por:
+#   on:
+#     release:
+#       types: [published]
+# y la publicación ocurrirá automáticamente en cada Release.
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
 
 jobs:
   build-and-publish:
