@@ -14,7 +14,7 @@ Nació de extraer y generalizar el código —ya probado— de varios proyectos 
 ## 📦 Instalación
 
 ```bash
-pip install econ-utils-co
+pip install git+https://github.com/dmetrics1/econ-utils-co
 ```
 
 ## 🚀 Uso
