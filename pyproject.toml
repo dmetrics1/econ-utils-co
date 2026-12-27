@@ -4,44 +4,61 @@ build-backend = "hatchling.build"
 
 [project]
 name = "econ-utils-co"
-version = "0.1.0"
-description = "Estadística ponderada por factor de expansión e indicadores del mercado laboral (DANE/OIT) para microdatos de Colombia."
+dynamic = ["version"]
+description = "Microdatos del DANE (Colombia): estadística ponderada, precisión con diseño complejo, mercado laboral, informalidad, pobreza e IPM."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Daniel Molina Barrios", email = "dm0025900@gmail.com" }]
-keywords = ["econometrics", "dane", "colombia", "survey-weights", "labor-market", "geih"]
+keywords = [
+    "econometrics", "dane", "colombia", "survey-weights", "complex-survey",
+    "labor-market", "informality", "poverty", "gini", "geih",
+]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
+    "Natural Language :: Spanish",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
 ]
-dependencies = ["numpy>=1.21"]
+dependencies = ["numpy>=1.22"]
 
 [project.urls]
 Homepage = "https://github.com/dmetrics1/econ-utils-co"
 Repository = "https://github.com/dmetrics1/econ-utils-co"
 Issues = "https://github.com/dmetrics1/econ-utils-co/issues"
+Changelog = "https://github.com/dmetrics1/econ-utils-co/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.5"]
+dev = ["pytest>=7", "pytest-cov>=4", "ruff>=0.5", "mypy>=1.10", "pandas>=1.5"]
+
+[tool.hatch.version]
+path = "src/econ_utils_co/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/econ_utils_co"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-ra"
+testpaths = ["tests", "src", "README.md"]
+addopts = "-ra --doctest-modules --doctest-glob=README.md"
+
+[tool.coverage.report]
+fail_under = 95
+
+[tool.mypy]
+strict = true
+files = ["src"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py39"
+target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W", "UP", "B"]

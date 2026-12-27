@@ -5,7 +5,15 @@ import math
 import numpy as np
 import pytest
 
-from econ_utils_co import cuantil_ponderado, media_ponderada, mediana_ponderada
+from econ_utils_co import (
+    cuantil_ponderado,
+    desviacion_ponderada,
+    media_ponderada,
+    mediana_ponderada,
+    proporcion_ponderada,
+    total_ponderado,
+    varianza_ponderada,
+)
 
 # ── Mediana ponderada (portados del proyecto original, validados a mano) ──────
 
@@ -74,3 +82,58 @@ def test_cuantil_q_invalido():
 def test_formas_distintas_error():
     with pytest.raises(ValueError):
         mediana_ponderada([1, 2, 3], [1, 1])
+
+
+@pytest.mark.parametrize("n", range(2, 40))
+def test_cuantil_exacto_con_pesos_decimales(n):
+    # Regresión: el redondeo de la suma acumulada hacía saltar al valor siguiente.
+    for k in range(1, n + 1):
+        assert cuantil_ponderado(range(1, n + 1), [0.1] * n, k / n) == k
+
+
+def test_cuantil_coincide_con_svyquantile(muestra):
+    # R: svyquantile(..., qrule = "math")
+    obtenido = [cuantil_ponderado(muestra["ingreso"], muestra["fex"], q) for q in (0.1, 0.5, 0.9)]
+    assert obtenido == [142279.13, 390843.72, 1039261.94]
+
+
+# ── Totales, proporciones y dispersión ───────────────────────────────────────
+
+
+def test_total_y_periodos():
+    assert total_ponderado([1, 0, 1], [100, 200, 300]) == 400.0
+    assert total_ponderado([1, 0, 1], [100, 200, 300], periodos=4) == 100.0
+    with pytest.raises(ValueError):
+        total_ponderado([1], [1], periodos=0)
+
+
+def test_proporcion():
+    assert proporcion_ponderada([1, 0, np.nan], [1, 3, 50]) == 25.0
+    with pytest.raises(ValueError):
+        proporcion_ponderada([1, 2], [1, 1])
+
+
+def test_varianza_equivale_a_repetir_observaciones():
+    v, w = [3.0, 7.0, 20.0], [2, 5, 1]
+    repetida = np.repeat(v, w)
+    assert varianza_ponderada(v, w) == pytest.approx(repetida.var())
+    assert desviacion_ponderada(v, w) == pytest.approx(repetida.std())
+    assert math.isnan(varianza_ponderada([], []))
+
+
+# ── Entradas ─────────────────────────────────────────────────────────────────
+
+
+def test_texto_y_faltantes_del_dane():
+    assert media_ponderada(["10", " 20 ", ".", "", None], [1, 3, 9, 9, 9]) == 17.5
+
+
+def test_texto_no_numerico_da_error_claro():
+    with pytest.raises(ValueError, match="values.*'abc'"):
+        media_ponderada(["abc"], [1])
+
+
+def test_pandas_con_enteros_anulables():
+    pd = pytest.importorskip("pandas")
+    v = pd.Series([10, 20, None], dtype="Int64")
+    assert media_ponderada(v, pd.Series([1, 3, 5])) == 17.5
