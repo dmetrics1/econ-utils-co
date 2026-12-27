@@ -4,7 +4,7 @@
 
 [![Python](https://img.shields.io/badge/python-3.10+-2563EB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![CI](https://img.shields.io/github/actions/workflow/status/dmetrics1/econ-utils-co/ci.yml?style=flat-square&label=tests&color=10B981)](https://github.com/dmetrics1/econ-utils-co/actions)
-[![License](https://img.shields.io/github/license/dmetrics1/econ-utils-co?style=flat-square&color=06B6D4)](LICENSE)
+[![License](https://img.shields.io/github/license/dmetrics1/econ-utils-co?style=flat-square&color=06B6D4)](https://github.com/dmetrics1/econ-utils-co/blob/main/LICENSE)
 
 Paquete liviano (solo depende de **NumPy**) para analizar la GEIH, la ECV y otras encuestas de Colombia:
 
@@ -19,7 +19,7 @@ Acepta listas, arrays de NumPy y columnas de pandas o Polars. Nació de generali
 ## 📦 Instalación
 
 ```bash
-pip install git+https://github.com/dmetrics1/econ-utils-co
+pip install econ-utils-co
 ```
 
 ## 🚀 Uso
@@ -178,7 +178,7 @@ Con datos sintéticos, en cada cambio del código:
 | Qué | Contra qué |
 |---|---|
 | Diferencia entre grupos y totales con base conocida | Paquete `survey` de R (`svycontrast`, `svyratio`) |
-| Totales, medias y razones, con su error estándar | Paquete `survey` de R, en una muestra estratificada por conglomerados ([script](tests/datos/referencia_survey.R)) |
+| Totales, medias y razones, con su error estándar | Paquete `survey` de R, en una muestra estratificada por conglomerados ([script](https://github.com/dmetrics1/econ-utils-co/blob/main/tests/datos/referencia_survey.R)) |
 | Cuantiles | `svyquantile` de R, con `qrule = "math"` |
 | Informalidad | La traducción de [informalidad-colombia](https://github.com/dmetrics1/informalidad-colombia), que reproduce el anexo estadístico del DANE de 2022 a 2026 |
 | Gini | Su definición: la diferencia media entre todos los pares de personas |
@@ -204,11 +204,11 @@ ruff check .
 mypy
 ```
 
-Los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md). Versión en R: [econUtilsCo](https://github.com/dmetrics1/econUtilsCo).
+Los cambios de cada versión están en el [CHANGELOG](https://github.com/dmetrics1/econ-utils-co/blob/main/CHANGELOG.md). Versión en R: [econUtilsCo](https://github.com/dmetrics1/econUtilsCo).
 
 ## 📄 Licencia
 
-MIT — ver [`LICENSE`](LICENSE).
+MIT — ver [`LICENSE`](https://github.com/dmetrics1/econ-utils-co/blob/main/LICENSE).
 
 ## 👤 Autor
 

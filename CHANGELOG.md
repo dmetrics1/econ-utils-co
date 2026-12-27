@@ -3,7 +3,7 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
-## [0.3.0] - Sin publicar
+## [0.3.0] - 2026-12-27
 
 ### Agregado
 
@@ -17,7 +17,7 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
 - `CIUDADES_13` y `CIUDADES_23`. `AREA` trae 32 ciudades, no 23.
 - `scripts/validar_geih.py`: contrasta los resultados con el anexo del DANE.
 
-## [0.2.0] - Sin publicar
+## [0.2.0] - Versión intermedia, no publicada en PyPI
 
 ### Agregado
 
