@@ -3,6 +3,20 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [0.3.0] - Sin publicar
+
+### Agregado
+
+- `Encuesta`: los datos con su factor y su diseño muestral. Calcula totales, medias,
+  proporciones y razones con su error, y tablas por grupo (`Tabla`).
+- `Encuesta.geih`: diseño, indicadores oficiales y dominios de la GEIH (marco 2018).
+- `Encuesta.comparar` y `comparar`: diferencia entre dos años o grupos, con su
+  intervalo, valor p y significancia (`Comparacion`).
+- `estimar_total(base=...)`: toma como conocido el total de la base. Sin esto, el error
+  de los ocupados de la GEIH quedaba entre 41 % y 78 % por encima del que publica el DANE.
+- `CIUDADES_13` y `CIUDADES_23`. `AREA` trae 32 ciudades, no 23.
+- `scripts/validar_geih.py`: contrasta los resultados con el anexo del DANE.
+
 ## [0.2.0] - Sin publicar
 
 ### Agregado

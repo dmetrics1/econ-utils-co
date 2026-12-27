@@ -24,6 +24,35 @@ pip install git+https://github.com/dmetrics1/econ-utils-co
 
 ## 🚀 Uso
 
+### Una encuesta, todos sus indicadores
+
+```python
+import econ_utils_co as eu
+
+enc = eu.Encuesta.geih(df)              # base anual con los módulos unidos
+
+enc.indicador("td")                     # valor, error estándar, CV e intervalo
+enc.indicador("td", por="DPTO")         # una tabla: .a_pandas() o .a_polars()
+enc.indicador("informalidad", por=["PER", "P3271"], donde="13 ciudades")
+
+c = enc.comparar("td", "PER", 2024, 2025)
+c.diferencia, c.intervalo, c.significativa   # ¿el cambio es estadísticamente significativo?
+```
+
+`Encuesta.geih` ya sabe cuáles son el factor, los estratos, los meses y las 13 y 23 ciudades. Los indicadores son `poblacion`, `pet`, `ft`, `ocupados`, `desocupados`, `fuera_ft`, `informales`, `tgp`, `to`, `td` e `informalidad`; las poblaciones salen como promedio mensual. Con cualquier variable suya use `enc.total`, `enc.media`, `enc.proporcion` o `enc.razon`.
+
+Para otra encuesta, indique sus columnas:
+
+```python
+>>> import econ_utils_co as eu
+>>> datos = {"region": ["Caribe", "Caribe", "Andina", "Andina"],
+...          "gasto": [10, 20, 30, 50], "peso": [1, 3, 2, 2], "upm": [1, 2, 3, 4]}
+>>> enc = eu.Encuesta(datos, fex="peso", conglomerados="upm")
+>>> enc.media("gasto", por="region").a_dict()["valor"]
+[40.0, 17.5]
+
+```
+
 ### Estadística ponderada
 
 ```python
@@ -77,7 +106,7 @@ Con varios meses apilados, use `periodos` (12 para un año): la suma de factores
 
 Para una subpoblación use `dominio=` en lugar de filtrar las filas; si filtra, el error queda mal calculado.
 
-> **Ojo con la GEIH:** los microdatos públicos no traen los segmentos de muestreo. Una aproximación es usar `estratos=(mes, dpto, area, clase)` y `conglomerados=directorio`, pero tiende a subestimar el error que publica el DANE.
+> **Ojo con la GEIH:** los microdatos públicos no traen los segmentos de muestreo, así que el error es una aproximación. `Encuesta.geih` usa departamento × clase por mes como estratos y la vivienda como conglomerado; abajo está qué tan cerca queda del que publica el DANE.
 
 ### Informalidad
 
@@ -105,8 +134,9 @@ Necesita las columnas de `eu.VARIABLES_INFORMALIDAD`.
 
 | Módulo | Funciones |
 |---|---|
+| `encuesta` | `Encuesta` (`geih`, `indicador`, `comparar`, `total`, `media`, `proporcion`, `razon`), `Tabla`, `CIUDADES_13`, `CIUDADES_23` |
 | `ponderacion` | `total_ponderado`, `media_ponderada`, `proporcion_ponderada`, `mediana_ponderada`, `cuantil_ponderado`, `varianza_ponderada`, `desviacion_ponderada` |
-| `precision` | `estimar_total`, `estimar_media`, `estimar_proporcion`, `estimar_razon`, `clasificar_cv`, `Estimacion` |
+| `precision` | `estimar_total`, `estimar_media`, `estimar_proporcion`, `estimar_razon`, `comparar`, `clasificar_cv`, `Estimacion`, `Comparacion` |
 | `mercado_laboral` | `resumen_mercado_laboral` y las tasas de abajo |
 | `informalidad` | `clasificar_formalidad`, `VARIABLES_INFORMALIDAD` |
 | `pobreza` | `incidencia_pobreza`, `brecha_pobreza`, `severidad_pobreza`, `fgt`, `gini`, `puntaje_privaciones`, `pobreza_multidimensional`, `PESOS_IPM`, `UMBRAL_IPM` |
@@ -130,8 +160,24 @@ Todo se importa desde `econ_utils_co`, y cada función trae su documentación (`
 
 ## ✅ Validación
 
+Con microdatos reales de la GEIH, contra los anexos estadísticos del DANE:
+
+| Qué | Periodos | Resultado |
+|---|---|---|
+| Poblaciones, TGP, TO y TD, nacional y 13 ciudades | 12 meses de 2024 | Iguales |
+| Ocupados, desocupados, fuera de la fuerza de trabajo y tasas, también por cabeceras y rural | Agosto y junio-agosto de 2026 | Iguales |
+| Informalidad: nacional, 13 y 23 ciudades, y 14 ciudades | 10 trimestres móviles de 2024 | Igual |
+| Error estándar | Diciembre y último trimestre de 2024 | Entre 0,90 y 1,10 veces el del DANE |
+| Error estándar | Agosto y junio-agosto de 2026 | Entre 0,86 y 1,19 veces el del DANE |
+| Si el cambio anual es significativo | 2023-2024 y 2025-2026 | 67 de 72 conclusiones iguales; las otras cinco, con p entre 0,03 y 0,07 |
+
+No se ha contrastado el error estándar por departamento, por ciudad ni el de la informalidad. En el último trimestre de 2024, cabeceras y rural difieren del anexo en hasta 0,003 %. Con sus propias bases puede repetir las filas del error y la significancia: `python scripts/validar_geih.py`.
+
+Con datos sintéticos, en cada cambio del código:
+
 | Qué | Contra qué |
 |---|---|
+| Diferencia entre grupos y totales con base conocida | Paquete `survey` de R (`svycontrast`, `svyratio`) |
 | Totales, medias y razones, con su error estándar | Paquete `survey` de R, en una muestra estratificada por conglomerados ([script](tests/datos/referencia_survey.R)) |
 | Cuantiles | `svyquantile` de R, con `qrule = "math"` |
 | Informalidad | La traducción de [informalidad-colombia](https://github.com/dmetrics1/informalidad-colombia), que reproduce el anexo estadístico del DANE de 2022 a 2026 |
