@@ -7,6 +7,7 @@ definiciones oficiales del DANE.
 
 from __future__ import annotations
 
+from econ_utils_co.encuesta import CIUDADES_13, CIUDADES_23, Encuesta, Tabla
 from econ_utils_co.informalidad import (
     VARIABLES_INFORMALIDAD,
     clasificar_formalidad,
@@ -50,18 +51,25 @@ from econ_utils_co.ponderacion import (
     varianza_ponderada,
 )
 from econ_utils_co.precision import (
+    Comparacion,
     Estimacion,
     clasificar_cv,
+    comparar,
     estimar_media,
     estimar_proporcion,
     estimar_razon,
     estimar_total,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "__version__",
+    # encuesta
+    "Encuesta",
+    "Tabla",
+    "CIUDADES_13",
+    "CIUDADES_23",
     # informalidad
     "VARIABLES_INFORMALIDAD",
     "clasificar_formalidad",
@@ -101,7 +109,9 @@ __all__ = [
     "varianza_ponderada",
     "desviacion_ponderada",
     # precision
+    "Comparacion",
     "Estimacion",
+    "comparar",
     "clasificar_cv",
     "estimar_total",
     "estimar_media",

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "Si usa este paquete en una publicación, cítelo así."
 type: software
 title: "econ-utils-co"
-version: 0.2.0
+version: 0.3.0
 license: MIT
 repository-code: "https://github.com/dmetrics1/econ-utils-co"
 authors:

@@ -7,9 +7,9 @@ usa el método que describe la metodología de la GEIH (DSO-GEIH-MET-001, V11):
 
 El resultado depende de los estratos y conglomerados que se entreguen. Los
 microdatos públicos de la GEIH no incluyen los segmentos de muestreo; usar la
-vivienda (``DIRECTORIO``) como conglomerado es una aproximación que tiende a
-**subestimar** el error. Sin ``conglomerados``, cada fila se trata como
-independiente, lo que lo subestima aún más. No se aplica corrección por finitud.
+vivienda (``DIRECTORIO``) como conglomerado es una aproximación. Sin
+``conglomerados``, cada fila se trata como independiente, lo que tiende a subestimar
+el error. No se aplica corrección por finitud.
 
 Los resultados coinciden con los del paquete ``survey`` de R (``svytotal``,
 ``svymean`` y ``svyratio``).
@@ -26,8 +26,10 @@ import numpy as np
 from econ_utils_co._validacion import a_float, codificar, misma_forma, pesos_validos
 
 __all__ = [
+    "Comparacion",
     "Estimacion",
     "clasificar_cv",
+    "comparar",
     "estimar_total",
     "estimar_media",
     "estimar_proporcion",
@@ -101,6 +103,77 @@ class Estimacion:
         return clasificar_cv(self.cv)
 
 
+@dataclass(frozen=True)
+class Comparacion:
+    """Diferencia entre dos estimaciones, con su prueba de significancia.
+
+    Attributes
+    ----------
+    base, actual : Estimacion
+        Las dos estimaciones; la diferencia es ``actual - base``.
+    error_estandar : float
+        Error estándar de la diferencia.
+    confianza : float
+        Nivel del intervalo y de la prueba.
+    """
+
+    base: Estimacion
+    actual: Estimacion
+    error_estandar: float
+    confianza: float = 0.95
+
+    @property
+    def diferencia(self) -> float:
+        """Cambio absoluto: en puntos porcentuales si se comparan tasas."""
+        return self.actual.valor - self.base.valor
+
+    @property
+    def variacion(self) -> float:
+        """Cambio relativo, en porcentaje del valor base (``nan`` si es 0)."""
+        if self.base.valor == 0:
+            return float("nan")
+        return self.diferencia / abs(self.base.valor) * 100.0
+
+    @property
+    def margen_error(self) -> float:
+        """Semiamplitud del intervalo de confianza de la diferencia."""
+        return NormalDist().inv_cdf(0.5 + self.confianza / 2) * self.error_estandar
+
+    @property
+    def intervalo(self) -> tuple[float, float]:
+        """Límites del intervalo de confianza de la diferencia."""
+        return self.diferencia - self.margen_error, self.diferencia + self.margen_error
+
+    @property
+    def valor_p(self) -> float:
+        """Valor p bilateral de la hipótesis de que no hay diferencia (normal)."""
+        if not self.error_estandar > 0:
+            return float("nan")
+        return 2 * NormalDist().cdf(-abs(self.diferencia) / self.error_estandar)
+
+    @property
+    def significativa(self) -> bool:
+        """Si la diferencia es distinta de 0 al nivel ``confianza``."""
+        return self.valor_p < 1 - self.confianza
+
+
+def comparar(base: Estimacion, actual: Estimacion, *, confianza: float = 0.95) -> Comparacion:
+    """Compara dos estimaciones **independientes**, como las de dos años distintos.
+
+    Para grupos de una misma encuesta (hombres y mujeres del mismo hogar, por ejemplo)
+    use :meth:`econ_utils_co.Encuesta.comparar`, que tiene en cuenta su covarianza.
+
+    Examples
+    --------
+    >>> c = comparar(Estimacion(10.0, 0.3, 5000), Estimacion(9.0, 0.4, 5000))
+    >>> c.diferencia, round(c.error_estandar, 2), c.significativa
+    (-1.0, 0.5, True)
+    """
+    validar_confianza(confianza)
+    ee = float(np.hypot(base.error_estandar, actual.error_estandar))
+    return Comparacion(base, actual, ee, confianza)
+
+
 def _codigos(x: Any, n: int, nombre: str) -> np.ndarray:
     """Códigos enteros de una variable o de la combinación de una tupla de variables."""
     partes = x if isinstance(x, tuple) else (x,)
@@ -113,36 +186,71 @@ def _codigos(x: Any, n: int, nombre: str) -> np.ndarray:
     return codigos
 
 
-def _varianza(
-    z: np.ndarray, estratos: Any, conglomerados: Any, estrato_unico: str
-) -> float:
-    """Varianza del total de ``z`` (ya expandida) por conglomerado último."""
-    if estrato_unico not in ("ajustar", "omitir", "error"):
-        raise ValueError("`estrato_unico` debe ser 'ajustar', 'omitir' o 'error'")
-    n = len(z)
-    h = np.zeros(n, dtype=np.int64) if estratos is None else _codigos(estratos, n, "estratos")
-    if conglomerados is None:
-        c = np.arange(n)
-    else:
-        # El conglomerado se anida en su estrato: el mismo código en dos estratos son dos.
-        c = _codigos(conglomerados, n, "conglomerados")
-        c = np.unique(h * (c.max(initial=0) + 1) + c, return_inverse=True)[1]
-    totales = np.bincount(c, weights=z)
-    h_c = np.zeros(len(totales), dtype=np.int64)
-    h_c[c] = h
-    n_h = np.bincount(h_c)
-    media_h = np.bincount(h_c, weights=totales) / n_h
-    unico = n_h[h_c] == 1
-    if len(totales) < 2:  # con un solo conglomerado no hay forma de medir la varianza
-        return float("nan")
-    if unico.any() and estrato_unico == "error":
-        raise ValueError(f"Hay {int(unico.sum())} estratos con un solo conglomerado")
-    desvio = totales - media_h[h_c]
-    factor = np.ones(len(totales))
-    factor[~unico] = n_h[h_c][~unico] / (n_h[h_c][~unico] - 1)
-    if estrato_unico == "ajustar":
-        desvio[unico] = totales[unico]
-    return float(np.sum(factor * desvio**2))
+class Diseno:
+    """Estratos y conglomerados ya codificados, para reutilizarlos en muchas estimaciones."""
+
+    def __init__(self, n: int, estratos: Any, conglomerados: Any, estrato_unico: str) -> None:
+        if estrato_unico not in ("ajustar", "omitir", "error"):
+            raise ValueError("`estrato_unico` debe ser 'ajustar', 'omitir' o 'error'")
+        h = np.zeros(n, dtype=np.int64) if estratos is None else _codigos(estratos, n, "estratos")
+        if conglomerados is None:
+            c = np.arange(n)
+        else:
+            # El conglomerado se anida en su estrato: el mismo código en dos estratos son dos.
+            c = _codigos(conglomerados, n, "conglomerados")
+            c = np.unique(h * (c.max(initial=0) + 1) + c, return_inverse=True)[1]
+        self.conglomerado = c
+        self.estrato = np.zeros(c.max(initial=-1) + 1, dtype=np.int64)  # el de cada conglomerado
+        self.estrato[c] = h
+        self.tamano = np.bincount(self.estrato)
+        self.ajustar = estrato_unico == "ajustar"
+        self.unico = self.tamano[self.estrato] == 1
+        if len(self.estrato) > 1 and self.unico.any() and estrato_unico == "error":
+            raise ValueError(f"Hay {int(self.unico.sum())} estratos con un solo conglomerado")
+
+    def error_estandar(self, z: np.ndarray) -> float:
+        """Error estándar del total de ``z`` (ya expandida) por conglomerado último."""
+        if len(self.estrato) < 2:  # con un solo conglomerado no se puede medir la varianza
+            return float("nan")
+        totales = np.bincount(self.conglomerado, weights=z)
+        media = np.bincount(self.estrato, weights=totales) / np.maximum(self.tamano, 1)
+        desvio = totales - media[self.estrato]
+        n_h = self.tamano[self.estrato]
+        factor = np.where(self.unico, 1.0, n_h / np.maximum(n_h - 1, 1))
+        if self.ajustar:
+            desvio[self.unico] = totales[self.unico]
+        return float(np.sqrt(np.sum(factor * desvio**2)))
+
+
+def linealizar(
+    y: np.ndarray, x: np.ndarray | None, w: np.ndarray, dentro: np.ndarray, *, base: bool = False
+) -> tuple[float, np.ndarray, int]:
+    """Valor, variable linealizada y número de casos de un total o de una razón.
+
+    Sin ``x``, el total de ``y``. Con ``x``, la razón ``y / x``; si ``base`` es cierto,
+    el total de ``y`` tomando el de ``x`` como conocido: ``X · (y / x)``.
+    """
+    dentro = dentro & np.isfinite(y) & (w > 0)
+    if x is not None:
+        dentro = dentro & np.isfinite(x)
+    # Lo que queda fuera del dominio aporta 0, pero sigue en el diseño muestral.
+    w = np.where(dentro, w, 0.0)
+    y = np.where(dentro, y, 0.0)
+    n = int(dentro.sum())
+    total = float(np.sum(w * y))
+    if x is None:
+        return total, w * y, n
+    x = np.where(dentro, x, 0.0)
+    total_x = float(np.sum(w * x))
+    if n == 0 or total_x == 0:
+        return float("nan"), np.full(len(w), np.nan), n
+    z = w * (y - total / total_x * x)
+    return (total, z, n) if base else (total / total_x, z / total_x, n)
+
+
+def validar_confianza(confianza: float) -> None:
+    if not 0 < confianza < 1:
+        raise ValueError(f"`confianza` debe estar entre 0 y 1, se recibió {confianza}")
 
 
 def _estimar(
@@ -155,38 +263,26 @@ def _estimar(
     escala: float,
     confianza: float,
     estrato_unico: str,
+    base: bool = False,
 ) -> Estimacion:
-    """Total de ``y`` (si ``x`` es ``None``) o razón de totales ``y / x``."""
-    if not 0 < confianza < 1:
-        raise ValueError(f"`confianza` debe estar entre 0 y 1, se recibió {confianza}")
+    """Total de ``y`` (si ``x`` es ``None``), razón ``y / x`` o total con base conocida."""
+    validar_confianza(confianza)
     y, w = a_float(y, "y"), a_float(fex, "fex")
-    den = np.ones(y.shape) if x is None else a_float(x, "x")
+    den = None if x is None else a_float(x, "x")
     d = np.ones(y.shape) if dominio is None else a_float(dominio, "dominio")
-    misma_forma(y=y, x=den, fex=w, dominio=d)
+    misma_forma(y=y, x=y if den is None else den, fex=w, dominio=d)
     if y.ndim != 1:
         raise ValueError("Las entradas deben ser de una dimensión")
-    # Lo que queda fuera del dominio aporta 0, pero sigue en el diseño muestral.
-    w = pesos_validos(w)
-    dentro = (d == 1) & np.isfinite(y) & np.isfinite(den) & (w > 0)
-    w = np.where(dentro, w, 0.0)
-    y, den = np.where(dentro, y, 0.0), np.where(dentro, den, 0.0)
-    n = int(dentro.sum())
-    total_y, total_x = float(np.sum(w * y)), float(np.sum(w * den))
-    if x is None:
-        valor, z = total_y, w * y
-    else:
-        if n == 0 or total_x == 0:
-            return Estimacion(float("nan"), float("nan"), n, confianza)
-        valor = total_y / total_x
-        z = w * (y - valor * den) / total_x
-    ee = float(np.sqrt(_varianza(z, estratos, conglomerados, estrato_unico)))
-    return Estimacion(valor * escala, ee * abs(escala), n, confianza)
+    diseno = Diseno(len(y), estratos, conglomerados, estrato_unico)
+    valor, z, n = linealizar(y, den, pesos_validos(w), d == 1, base=base)
+    return Estimacion(valor * escala, diseno.error_estandar(z) * abs(escala), n, confianza)
 
 
 def estimar_total(
     y: Any,
     fex: Any,
     *,
+    base: Any = None,
     estratos: Any = None,
     conglomerados: Any = None,
     dominio: Any = None,
@@ -203,6 +299,12 @@ def estimar_total(
         Variable por persona (o 0/1 para contar personas).
     fex : array-like
         Factor de expansión.
+    base : array-like, opcional
+        Variable cuyo total se toma como conocido, sin error de muestreo. El factor de
+        la GEIH está calibrado a las proyecciones de población, y para los totales el
+        DANE publica el error relativo de la tasa sobre la población en edad de
+        trabajar: para igualarlo, entregue aquí la indicadora 0/1 de la PET. No cambia
+        el total, solo su error; ``y`` debe ser parte de la base.
     estratos, conglomerados : array-like o tupla de array-like, opcional
         Diseño muestral. Una tupla se combina: ``(mes, dpto, area, clase)``.
     dominio : array-like booleano, opcional
@@ -222,8 +324,9 @@ def estimar_total(
     (30.0, 10.0)
     """
     return _estimar(
-        y, None, fex, estratos, conglomerados, dominio, 1.0, confianza, estrato_unico
-    )
+        y, base, fex, estratos, conglomerados, dominio, 1.0, confianza, estrato_unico,
+        base=base is not None,
+    )  # fmt: skip
 
 
 def estimar_media(
